@@ -1,0 +1,72 @@
+@import "tailwindcss";
+
+:root {
+  /* ── Brand / Accent ── */
+  --primary: #2563EB;
+  --primary-hover: #1D4ED8;
+  --primary-light: #3B82F6;
+  --primary-muted: #EFF6FF;
+
+  /* ── Layout ── */
+  --sidebar: #0C0C0C;
+  --sidebar-hover: rgba(255,255,255,0.06);
+  --bg: #F5F5F3;
+  --surface: #FFFFFF;
+  --surface2: #FAFAFA;
+
+  /* ── Tokens ── */
+  --border: #E4E4E7;
+  --text: #09090B;
+  --muted: #71717A;
+
+  /* ── Semantic ── */
+  --success: #16A34A;
+  --success-bg: #F0FDF4;
+  --warning: #CA8A04;
+  --warning-bg: #FEFCE8;
+  --danger: #DC2626;
+  --danger-bg: #FEF2F2;
+  --teal: #0891B2;
+  --teal-bg: #ECFEFF;
+
+  /* ── Legacy aliases ── */
+  --accent: var(--primary);
+  --accent-light: var(--primary-light);
+  --accent-muted: var(--primary-muted);
+}
+
+@theme inline {
+  --color-primary: var(--primary);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --font-sans: var(--font-sans);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans), 'Inter', system-ui, -apple-system, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: -0.01em;
+}
+
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #c5bfda; }
+
+input[type="date"],
+input[type="datetime-local"],
+input[type="time"] { color-scheme: light; }

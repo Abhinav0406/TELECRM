@@ -161,8 +161,8 @@ export default function LeadDetail({ leadId, onClose, onRefresh }: Props) {
     if (!newStage || !reason.trim()) return;
     setBusy(true); setMsg('');
     const supabase = createClient();
-    const body: Record<string, unknown> = { lead_id: leadId, new_stage: newStage, reason: reason.trim() };
-    if (newStage === 'pre_visit') body.visit_date = visitDate;
+    const body: Record<string, unknown> = { p_lead_id: leadId, p_new_stage: newStage, p_reason: reason.trim() };
+    if (newStage === 'pre_visit') body.p_visit_at = new Date(visitDate).toISOString();
     const { error } = await supabase.rpc('change_lead_stage', body);
     if (error) setMsg(error.message);
     else { setNewStage(''); setReason(''); setVisitDate(''); await load(); onRefresh(); }
@@ -248,12 +248,14 @@ export default function LeadDetail({ leadId, onClose, onRefresh }: Props) {
     const supabase = createClient();
     for (const field of fieldDefs) {
       const raw = fieldEdits[field.id];
+      // Skip unset fields — empty string, null, undefined, or empty array
+      if (raw == null || raw === '' || (Array.isArray(raw) && raw.length === 0)) continue;
       let valueJson: unknown;
-      if (field.field_type === 'number') valueJson = raw !== '' && raw != null ? Number(raw) : null;
-      else if (field.field_type === 'boolean') valueJson = raw === 'true' ? true : raw === 'false' ? false : null;
-      else valueJson = raw ?? null;
+      if (field.field_type === 'number') valueJson = Number(raw);
+      else if (field.field_type === 'boolean') valueJson = raw === 'true';
+      else valueJson = raw;
       const { error } = await supabase.rpc('set_lead_custom_field_value', {
-        p_lead_id: leadId, p_field_definition_id: field.id, p_value: JSON.stringify(valueJson),
+        p_lead_id: leadId, p_field_definition_id: field.id, p_value: valueJson,
       });
       if (error) { setMsg(error.message); setBusy(false); return; }
     }

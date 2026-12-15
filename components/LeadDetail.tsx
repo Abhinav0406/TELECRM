@@ -1,18 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { createClient, STAGE_LABELS, STAGE_COLORS, type FollowUp, type StoreVisit } from '@/lib/supabase';
+import { createClient, STAGE_LABELS, STAGE_COLORS, STAGES, type FollowUp, type StoreVisit } from '@/lib/supabase';
 
-const ALLOWED_TRANSITIONS: Record<string, string[]> = {
-  incoming: ['screening', 'processing', 'general_enquiry', 'junk'],
-  screening: ['processing', 'general_enquiry', 'junk'],
-  processing: ['screening', 'pre_visit', 'general_enquiry', 'junk'],
-  pre_visit: ['post_visit', 'junk'],
-  post_visit: ['deal_closed', 'general_enquiry', 'junk'],
-  deal_closed: [],
-  general_enquiry: ['junk'],
-  junk: [],
-};
 
 interface Props {
   leadId: string;
@@ -281,7 +271,7 @@ export default function LeadDetail({ leadId, onClose, onRefresh }: Props) {
     </div>
   );
 
-  const allowedNext = ALLOWED_TRANSITIONS[lead.stage] ?? [];
+  const allowedNext = STAGES.filter(s => s !== lead.stage);
   const slaMet = lead.first_response_sla_met;
 
   const tabDefs: { key: TabKey; label: string; count?: number }[] = [
@@ -420,38 +410,32 @@ export default function LeadDetail({ leadId, onClose, onRefresh }: Props) {
                   {/* Stage change */}
                   <div className="rounded-xl p-4 border" style={{ borderColor: 'var(--border)', background: 'var(--bg)' }}>
                     <p className="text-xs font-bold uppercase tracking-wider mb-4" style={{ color: 'var(--muted)' }}>Move Stage</p>
-                    {allowedNext.length > 0 ? (
+                    <div className="flex flex-wrap gap-2 mb-4">
+                      {allowedNext.map(s => (
+                        <button key={s} onClick={() => setNewStage(newStage === s ? '' : s)}
+                          className={`text-xs font-semibold px-3 py-1.5 rounded-full border-2 transition-all ${STAGE_COLORS[s]}`}
+                          style={{ opacity: newStage && newStage !== s ? 0.4 : 1, borderColor: newStage === s ? 'var(--primary)' : 'transparent' }}>
+                          {STAGE_LABELS[s]}
+                        </button>
+                      ))}
+                    </div>
+                    {newStage === 'pre_visit' && (
+                      <input type="datetime-local" value={visitDate} onChange={e => setVisitDate(e.target.value)}
+                        className="w-full h-10 rounded-xl px-3 text-sm mb-3 border outline-none"
+                        style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }} />
+                    )}
+                    {newStage && (
                       <>
-                        <div className="flex flex-wrap gap-2 mb-4">
-                          {allowedNext.map(s => (
-                            <button key={s} onClick={() => setNewStage(newStage === s ? '' : s)}
-                              className={`text-xs font-semibold px-3 py-1.5 rounded-full border-2 transition-all ${STAGE_COLORS[s]}`}
-                              style={{ opacity: newStage && newStage !== s ? 0.4 : 1, borderColor: newStage === s ? 'var(--primary)' : 'transparent' }}>
-                              {STAGE_LABELS[s]}
-                            </button>
-                          ))}
-                        </div>
-                        {newStage === 'pre_visit' && (
-                          <input type="datetime-local" value={visitDate} onChange={e => setVisitDate(e.target.value)}
-                            className="w-full h-10 rounded-xl px-3 text-sm mb-3 border outline-none"
-                            style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }} />
-                        )}
-                        {newStage && (
-                          <>
-                            <textarea value={reason} onChange={e => setReason(e.target.value)} rows={2}
-                              placeholder="Reason for stage change (required)…"
-                              className="w-full rounded-xl px-3 py-2.5 text-sm mb-3 border outline-none resize-none"
-                              style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }} />
-                            <button onClick={() => void changeStage()} disabled={busy || !reason.trim()}
-                              className="w-full h-10 rounded-xl text-sm font-semibold text-white disabled:opacity-40"
-                              style={{ background: 'var(--primary)' }}>
-                              {busy ? 'Saving…' : `Move to ${STAGE_LABELS[newStage]}`}
-                            </button>
-                          </>
-                        )}
+                        <textarea value={reason} onChange={e => setReason(e.target.value)} rows={2}
+                          placeholder="Reason for stage change (required)…"
+                          className="w-full rounded-xl px-3 py-2.5 text-sm mb-3 border outline-none resize-none"
+                          style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }} />
+                        <button onClick={() => void changeStage()} disabled={busy || !reason.trim()}
+                          className="w-full h-10 rounded-xl text-sm font-semibold text-white disabled:opacity-40"
+                          style={{ background: 'var(--primary)' }}>
+                          {busy ? 'Saving…' : `Move to ${STAGE_LABELS[newStage]}`}
+                        </button>
                       </>
-                    ) : (
-                      <p className="text-sm" style={{ color: 'var(--muted)' }}>Lead is in final stage.</p>
                     )}
                   </div>
 

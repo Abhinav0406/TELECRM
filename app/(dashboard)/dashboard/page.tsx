@@ -87,11 +87,11 @@ export default function DashboardPage() {
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 
   const kpiCards = [
-    { label: 'Total Leads', value: kpi?.total ?? 0, accent: '#2563EB', note: 'All time' },
-    { label: 'New Today', value: kpi?.today ?? 0, accent: '#16A34A', note: 'Added today' },
-    { label: 'Follow-ups Due', value: kpi?.followups_due ?? 0, accent: '#CA8A04', note: 'Due today' },
-    { label: 'SLA Breaches', value: kpi?.sla_breached ?? 0, accent: '#DC2626', note: 'Unresolved' },
-    { label: 'Calls Today', value: kpi?.calls_today ?? 0, accent: '#0891B2', note: 'Logged calls' },
+    { label: 'Total Leads', value: kpi?.total ?? 0, accent: '#2563EB', note: 'All time', href: '/leads' },
+    { label: 'New Today', value: kpi?.today ?? 0, accent: '#16A34A', note: 'Added today', href: '/leads' },
+    { label: 'Follow-ups Due', value: kpi?.followups_due ?? 0, accent: '#CA8A04', note: 'Due today', href: '/followups' },
+    { label: 'SLA Breaches', value: kpi?.sla_breached ?? 0, accent: '#DC2626', note: 'Unresolved', href: '/leads' },
+    { label: 'Calls Today', value: kpi?.calls_today ?? 0, accent: '#0891B2', note: 'Logged calls', href: '/leads' },
   ];
 
   if (loading) {
@@ -118,13 +118,19 @@ export default function DashboardPage() {
       {/* KPI strip */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 16, marginBottom: 28 }}>
         {kpiCards.map(card => (
-          <div key={card.label} style={{
+          <Link key={card.label} href={card.href} style={{
+            display: 'block',
+            textDecoration: 'none',
             background: 'var(--surface)',
             border: '1px solid var(--border)',
             borderRadius: 12,
             padding: '20px 20px 18px',
             borderTop: `3px solid ${card.accent}`,
-          }}>
+            cursor: 'pointer',
+            transition: 'box-shadow 0.15s, transform 0.1s',
+          }}
+          onMouseEnter={e => { (e.currentTarget as HTMLElement).style.boxShadow = '0 4px 12px rgba(0,0,0,0.1)'; (e.currentTarget as HTMLElement).style.transform = 'translateY(-1px)'; }}
+          onMouseLeave={e => { (e.currentTarget as HTMLElement).style.boxShadow = 'none'; (e.currentTarget as HTMLElement).style.transform = 'none'; }}>
             <p style={{ fontSize: 28, fontWeight: 800, color: 'var(--text)', margin: 0, letterSpacing: '-0.04em', lineHeight: 1 }}>
               {card.value}
             </p>
@@ -132,7 +138,7 @@ export default function DashboardPage() {
               {card.label}
             </p>
             <p style={{ fontSize: 11, color: 'var(--muted)', margin: 0 }}>{card.note}</p>
-          </div>
+          </Link>
         ))}
       </div>
 

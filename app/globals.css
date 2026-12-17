@@ -2,22 +2,23 @@
 
 :root {
   /* ── Brand / Accent ── */
-  --primary: #2563EB;
-  --primary-hover: #1D4ED8;
-  --primary-light: #3B82F6;
-  --primary-muted: #EFF6FF;
+  --primary: #4F46E5;
+  --primary-hover: #4338CA;
+  --primary-light: #6366F1;
+  --primary-muted: #EEF2FF;
 
   /* ── Layout ── */
   --sidebar: #0C0C0C;
   --sidebar-hover: rgba(255,255,255,0.06);
-  --bg: #F5F5F3;
+  --bg: #F3F4F6;
   --surface: #FFFFFF;
-  --surface2: #FAFAFA;
+  --surface2: #F9FAFB;
 
   /* ── Tokens ── */
-  --border: #E4E4E7;
-  --text: #09090B;
-  --muted: #71717A;
+  --border: #E5E7EB;
+  --text: #111827;
+  --muted: #6B7280;
+  --card-shadow: 0 1px 4px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.04);
 
   /* ── Semantic ── */
   --success: #16A34A;
@@ -70,3 +71,9 @@ html, body {
 input[type="date"],
 input[type="datetime-local"],
 input[type="time"] { color-scheme: light; }
+
+/* Cards lift off the background */
+.bg-white { box-shadow: var(--card-shadow); }
+
+/* Square-friendly inputs */
+input, select, textarea { border-radius: 6px; }

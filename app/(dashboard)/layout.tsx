@@ -39,21 +39,21 @@ function IconChevronLeft() {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" width="13" height="13"><polyline points="15 18 9 12 15 6"/></svg>;
 }
 
-type NavItem = { href: string; label: string; icon: React.ReactNode };
+type NavItem = { href: string; label: string; icon: React.ReactNode; shortcut: string };
 
 const NAV: NavItem[] = [
-  { href: '/dashboard', label: 'Dashboard', icon: <IconGrid /> },
-  { href: '/leads', label: 'Leads', icon: <IconUsers /> },
-  { href: '/followups', label: 'Follow-ups', icon: <IconClock /> },
-  { href: '/visits', label: 'Store Visits', icon: <IconMapPin /> },
-  { href: '/notifications', label: 'Notifications', icon: <IconBell /> },
+  { href: '/dashboard', label: 'Dashboard', icon: <IconGrid />, shortcut: 'D' },
+  { href: '/leads', label: 'Leads', icon: <IconUsers />, shortcut: 'L' },
+  { href: '/followups', label: 'Follow-ups', icon: <IconClock />, shortcut: 'F' },
+  { href: '/visits', label: 'Store Visits', icon: <IconMapPin />, shortcut: 'V' },
+  { href: '/notifications', label: 'Notifications', icon: <IconBell />, shortcut: 'N' },
 ];
 
 const ADMIN_NAV: NavItem[] = [
-  { href: '/reports', label: 'Reports', icon: <IconBarChart /> },
-  { href: '/team', label: 'Team', icon: <IconUserCircle /> },
-  { href: '/fields', label: 'Field Mgmt', icon: <IconSliders /> },
-  { href: '/assignments', label: 'Assignments', icon: <IconShuffle /> },
+  { href: '/reports', label: 'Reports', icon: <IconBarChart />, shortcut: 'R' },
+  { href: '/team', label: 'Team', icon: <IconUserCircle />, shortcut: 'T' },
+  { href: '/fields', label: 'Field Mgmt', icon: <IconSliders />, shortcut: 'M' },
+  { href: '/assignments', label: 'Assignments', icon: <IconShuffle />, shortcut: 'A' },
 ];
 
 const PAGE_TITLES: Record<string, string> = {
@@ -72,7 +72,7 @@ function NavLink({ item, active, collapsed }: { item: NavItem; active: boolean; 
   return (
     <Link
       href={item.href}
-      title={collapsed ? item.label : undefined}
+      title={collapsed ? `${item.label} (g→${item.shortcut.toLowerCase()})` : undefined}
       style={{
         display: 'flex',
         alignItems: 'center',
@@ -81,8 +81,8 @@ function NavLink({ item, active, collapsed }: { item: NavItem; active: boolean; 
         justifyContent: collapsed ? 'center' : 'flex-start',
         marginBottom: 1,
         borderRadius: 6,
-        borderLeft: active ? '3px solid #2563EB' : '3px solid transparent',
-        background: active ? 'rgba(37,99,235,0.12)' : 'transparent',
+        borderLeft: active ? '3px solid #4F46E5' : '3px solid transparent',
+        background: active ? 'rgba(79,70,229,0.18)' : 'transparent',
         color: active ? '#fff' : 'rgba(255,255,255,0.45)',
         fontWeight: active ? 500 : 400,
         fontSize: 13,
@@ -104,7 +104,21 @@ function NavLink({ item, active, collapsed }: { item: NavItem; active: boolean; 
       }}
     >
       <span style={{ flexShrink: 0, opacity: active ? 1 : 0.7 }}>{item.icon}</span>
-      {!collapsed && <span style={{ lineHeight: 1 }}>{item.label}</span>}
+      {!collapsed && (
+        <>
+          <span style={{ lineHeight: 1, flex: 1 }}>{item.label}</span>
+          <span style={{
+            fontSize: 9, fontWeight: 600, letterSpacing: '0.04em',
+            padding: '2px 5px', borderRadius: 4,
+            background: 'rgba(255,255,255,0.08)',
+            color: active ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.25)',
+            fontFamily: 'monospace',
+            flexShrink: 0,
+          }}>
+            g{item.shortcut.toLowerCase()}
+          </span>
+        </>
+      )}
     </Link>
   );
 }
@@ -129,6 +143,32 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [collapsed, setCollapsed] = useState(false);
+
+  // Global keyboard shortcuts: press g then key (Gmail-style, works without Alt)
+  useEffect(() => {
+    const allNav = [...NAV, ...ADMIN_NAV];
+    let gPressed = false;
+    let timer: ReturnType<typeof setTimeout>;
+    function handleKey(e: KeyboardEvent) {
+      const tag = (e.target as HTMLElement).tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'g') {
+        gPressed = true;
+        clearTimeout(timer);
+        timer = setTimeout(() => { gPressed = false; }, 1000);
+        return;
+      }
+      if (gPressed) {
+        clearTimeout(timer);
+        gPressed = false;
+        const item = allNav.find(n => n.shortcut === e.key.toUpperCase());
+        if (item) { e.preventDefault(); router.push(item.href); }
+      }
+    }
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [router]);
 
   useEffect(() => {
     const supabase = createClient();
@@ -158,7 +198,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg)' }}>
         <div style={{ textAlign: 'center' }}>
           <div style={{ width: 40, height: 40, borderRadius: 10, background: '#0C0C0C', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 12px' }}>
-            <span style={{ color: '#2563EB', fontWeight: 900, fontSize: 13, letterSpacing: '0.08em' }}>TC</span>
+            <span style={{ color: '#4F46E5', fontWeight: 900, fontSize: 13, letterSpacing: '0.08em' }}>TC</span>
           </div>
           <p style={{ fontSize: 13, color: 'var(--muted)' }}>Loading…</p>
         </div>
@@ -200,7 +240,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         }}>
           {!collapsed && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-              <div style={{ width: 28, height: 28, borderRadius: 7, background: '#2563EB', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <div style={{ width: 28, height: 28, borderRadius: 7, background: '#4F46E5', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                 <span style={{ color: '#fff', fontSize: 10, fontWeight: 900, letterSpacing: '0.08em' }}>TC</span>
               </div>
               <div style={{ minWidth: 0 }}>
@@ -259,7 +299,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             }}>
               <div style={{
                 width: 30, height: 30, borderRadius: 7, flexShrink: 0,
-                background: '#2563EB',
+                background: '#4F46E5',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 color: '#fff', fontSize: 11, fontWeight: 700,
               }}>
@@ -277,7 +317,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           )}
           {collapsed && (
             <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 6 }}>
-              <div style={{ width: 32, height: 32, borderRadius: 7, background: '#2563EB', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 11, fontWeight: 700 }}
+              <div style={{ width: 32, height: 32, borderRadius: 7, background: '#4F46E5', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 11, fontWeight: 700 }}
                 title={profile?.display_name ?? 'User'}>
                 {initials}
               </div>
@@ -356,7 +396,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             }}>
               <div style={{
                 width: 26, height: 26, borderRadius: 6, flexShrink: 0,
-                background: '#2563EB',
+                background: '#4F46E5',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 color: '#fff', fontSize: 10, fontWeight: 700,
               }}>

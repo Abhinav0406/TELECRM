@@ -73,27 +73,39 @@ export default function LeadsPage() {
     }
 
     if (vcFilter) {
-      // Find VC custom field — exact label "Video Call" or "vc" (case-insensitive)
-      const { data: vcDefs } = await supabase
-        .from('custom_field_definitions')
-        .select('id')
-        .or('label.ilike.video call,label.eq.vc,label.eq.VC')
-        .eq('is_active', true)
-        .limit(5);
-      if (!vcDefs || vcDefs.length === 0) {
-        // No VC field defined — show nothing
-        setLeads([]); setLoading(false); return;
+      // Collect lead IDs from 4 sources in parallel, then intersect with other filters
+      const [
+        { data: actVC },     // call notes containing "video call"
+        { data: actVc2 },    // call notes containing "vc"
+        { data: noteVC },    // internal notes containing "video call"
+        { data: vcDefs },    // custom field definitions labelled "video call"
+      ] = await Promise.all([
+        supabase.from('lead_activities').select('lead_id').ilike('summary', '%video call%'),
+        supabase.from('lead_activities').select('lead_id').ilike('summary', '%vc%'),
+        supabase.from('lead_notes').select('lead_id').ilike('body', '%video call%'),
+        supabase.from('custom_field_definitions').select('id').ilike('label', '%video call%').eq('is_active', true).limit(5),
+      ]);
+
+      const idSet = new Set<string>();
+      (actVC   ?? []).forEach((r: { lead_id: string }) => idSet.add(r.lead_id));
+      (actVc2  ?? []).forEach((r: { lead_id: string }) => idSet.add(r.lead_id));
+      (noteVC  ?? []).forEach((r: { lead_id: string }) => idSet.add(r.lead_id));
+
+      if (vcDefs && vcDefs.length > 0) {
+        const vcFieldIds = vcDefs.map((d: { id: string }) => d.id);
+        const { data: vcVals } = await supabase
+          .from('lead_custom_field_values')
+          .select('lead_id')
+          .in('field_definition_id', vcFieldIds)
+          .not('value_json', 'is', null)
+          .neq('value_json', '""')
+          .neq('value_json', 'null');
+        (vcVals ?? []).forEach((r: { lead_id: string }) => idSet.add(r.lead_id));
       }
-      const vcFieldIds = vcDefs.map((d: { id: string }) => d.id);
-      const { data: vcVals } = await supabase
-        .from('lead_custom_field_values')
-        .select('lead_id')
-        .in('field_definition_id', vcFieldIds)
-        .not('value_json', 'is', null)
-        .neq('value_json', '""')
-        .neq('value_json', 'null');
-      const vcLeadIds = [...new Set((vcVals ?? []).map((v: { lead_id: string }) => v.lead_id))];
+
+      const vcLeadIds = [...idSet];
       if (vcLeadIds.length === 0) { setLeads([]); setLoading(false); return; }
+      // AND with any stage/search/date filters already on `query`
       query = query.in('id', vcLeadIds);
     }
 
@@ -138,169 +150,163 @@ export default function LeadsPage() {
     );
   }
 
+  const STAGE_BADGE: Record<string, { border: string; bg: string; color: string }> = {
+    incoming:        { border: '#BFDBFE', bg: '#EFF6FF', color: '#1D4ED8' },
+    screening:       { border: '#DDD6FE', bg: '#F5F3FF', color: '#6D28D9' },
+    processing:      { border: '#A5F3FC', bg: '#ECFEFF', color: '#0E7490' },
+    pre_visit:       { border: '#FDE68A', bg: '#FFFBEB', color: '#92400E' },
+    post_visit:      { border: '#FDBA74', bg: '#FFF7ED', color: '#9A3412' },
+    deal_closed:     { border: '#86EFAC', bg: '#F0FDF4', color: '#14532D' },
+    general_enquiry: { border: '#99F6E4', bg: '#F0FDFA', color: '#134E4A' },
+    junk:            { border: '#E0DDD6', bg: '#F5F4F0', color: '#8C8B85' },
+  };
+
   // Lead list view
   return (
-    <div className="flex flex-col h-full" style={{ background: '#F3F4F6' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--bg)' }}>
 
-      {/* ── Controls bar ── */}
-      <div className="px-5 pt-4 pb-3 bg-white border-b" style={{ borderColor: '#E5E7EB' }}>
+      {/* ── Page header ── */}
+      <div style={{ padding: '16px 24px 0' }}>
         {error && (
-          <p className="text-xs mb-3 px-3 py-2 rounded-lg font-mono" style={{ color: '#DC2626', background: '#FEF2F2' }}>{error}</p>
+          <p style={{ fontSize: 11, marginBottom: 10, padding: '7px 12px', borderRadius: 6, fontFamily: 'monospace', color: '#DC2626', background: '#FEF2F2', border: '1px solid #FECACA' }}>{error}</p>
         )}
         {untouched > 0 && (
-          <div className="flex items-center gap-2 mb-3 px-3 py-2 rounded-lg text-xs font-medium"
-            style={{ background: '#FFFBEB', color: '#B45309', border: '1px solid #FDE68A' }}>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, padding: '7px 12px', borderRadius: 8, fontSize: 12, fontWeight: 500, background: '#FFFBEB', color: '#92400E', border: '1px solid #FDE68A' }}>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
             </svg>
             <span><strong>{untouched} leads</strong> in Incoming have never been called — assign or move to Junk</span>
           </div>
         )}
 
-        {/* Search + filters row */}
-        <div className="flex gap-2 items-center">
-          <div className="relative flex-1">
-            <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4" viewBox="0 0 24 24" fill="none"
-              stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: '#9CA3AF' }}>
-              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-            </svg>
-            <input
-              type="text"
-              placeholder="Search by name or phone..."
-              value={search}
-              onChange={e => { setSearch(e.target.value); setPage(0); }}
-              className="w-full h-9 pl-9 pr-4 text-sm outline-none border rounded-lg transition-colors"
-              style={{ background: '#fff', borderColor: '#E5E7EB', color: '#111827' }}
-              onFocus={e => (e.currentTarget.style.borderColor = '#6366F1')}
-              onBlur={e => (e.currentTarget.style.borderColor = '#E5E7EB')}
-            />
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+          <div>
+            <p style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--muted)', margin: '0 0 2px' }}>All Leads</p>
+            <h1 style={{ fontSize: 22, fontWeight: 700, color: 'var(--text)', margin: 0, lineHeight: 1 }}>Leads</h1>
           </div>
-          {/* Date filter with calendar */}
-          <div className="relative" ref={calendarRef}>
-            <button
-              onClick={() => setShowCalendar(c => !c)}
-              className="h-9 px-3 text-sm border rounded-lg flex items-center gap-2 transition-colors hover:bg-gray-50"
-              style={{ background: showCalendar ? '#EEF2FF' : '#fff', borderColor: showCalendar ? '#6366F1' : '#E5E7EB', color: '#374151', minWidth: 130 }}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: '#6B7280', flexShrink: 0 }}>
-                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+          {/* Search + filters */}
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <div style={{ position: 'relative' }}>
+              <svg style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--muted)', pointerEvents: 'none' }} width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
               </svg>
-              <span className="flex-1 text-left">
-                {dateFilter === 'all' ? 'All time'
-                  : dateFilter === '1' ? 'Today'
-                  : dateFilter === '7' ? 'Last 7 days'
-                  : dateFilter === '30' ? 'Last 30 days'
-                  : dateFrom || dateTo ? `${dateFrom || '…'} → ${dateTo || '…'}`
-                  : 'Custom range'}
-              </span>
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#9CA3AF" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
-                style={{ transform: showCalendar ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s', flexShrink: 0 }}>
-                <polyline points="6 9 12 15 18 9"/>
-              </svg>
-            </button>
+              <input
+                type="text"
+                placeholder="Search name or phone..."
+                value={search}
+                onChange={e => { setSearch(e.target.value); setPage(0); }}
+                style={{ height: 32, paddingLeft: 30, paddingRight: 12, fontSize: 12, border: '1px solid var(--border)', borderRadius: 7, outline: 'none', background: 'var(--surface)', color: 'var(--text)', width: 210 }}
+                onFocus={e => (e.currentTarget.style.borderColor = '#111111')}
+                onBlur={e => (e.currentTarget.style.borderColor = 'var(--border)')}
+              />
+            </div>
 
-            {showCalendar && (
-              <div className="absolute right-0 top-10 z-20 bg-white rounded-xl border shadow-lg p-4"
-                style={{ borderColor: '#E5E7EB', minWidth: 240, boxShadow: '0 8px 24px rgba(0,0,0,0.12)' }}>
-                {/* Quick presets */}
-                <p className="text-xs font-semibold mb-2" style={{ color: '#6B7280' }}>Quick select</p>
-                <div className="grid grid-cols-2 gap-1.5 mb-4">
-                  {[
-                    { label: 'All time', value: 'all' },
-                    { label: 'Today', value: '1' },
-                    { label: 'Last 7 days', value: '7' },
-                    { label: 'Last 30 days', value: '30' },
-                  ].map(opt => (
+            {/* Date filter */}
+            <div style={{ position: 'relative' }} ref={calendarRef}>
+              <button
+                onClick={() => setShowCalendar(c => !c)}
+                style={{ height: 32, padding: '0 10px', fontSize: 12, border: '1px solid var(--border)', borderRadius: 7, background: 'var(--surface)', color: 'var(--text)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5, minWidth: 118, borderColor: showCalendar ? '#111111' : 'var(--border)' }}>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--muted)', flexShrink: 0 }}>
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+                </svg>
+                <span style={{ flex: 1, textAlign: 'left', fontSize: 13 }}>
+                  {dateFilter === 'all' ? 'All time' : dateFilter === '1' ? 'Today' : dateFilter === '7' ? 'Last 7 days' : dateFilter === '30' ? 'Last 30 days' : dateFrom || dateTo ? `${dateFrom || '…'} → ${dateTo || '…'}` : 'Custom'}
+                </span>
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
+                  style={{ transform: showCalendar ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s', flexShrink: 0 }}>
+                  <polyline points="6 9 12 15 18 9"/>
+                </svg>
+              </button>
+              {showCalendar && (
+                <div style={{ position: 'absolute', right: 0, top: 'calc(100% + 4px)', zIndex: 20, background: '#fff', border: '1px solid var(--border)', borderRadius: 10, padding: 16, minWidth: 230, boxShadow: '0 8px 24px rgba(0,0,0,0.10)' }}>
+                  <p style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--muted)', marginBottom: 8 }}>Quick select</p>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 14 }}>
+                    {[{ label: 'All time', value: 'all' }, { label: 'Today', value: '1' }, { label: 'Last 7 days', value: '7' }, { label: 'Last 30 days', value: '30' }].map(opt => (
+                      <button key={opt.value}
+                        onClick={() => { setDateFilter(opt.value); setDateFrom(''); setDateTo(''); setPage(0); setShowCalendar(false); }}
+                        style={{ fontSize: 12, fontWeight: 500, padding: '7px 10px', borderRadius: 7, border: '1px solid', textAlign: 'left', cursor: 'pointer', borderColor: dateFilter === opt.value ? '#111111' : 'var(--border)', background: dateFilter === opt.value ? '#111111' : 'var(--surface2)', color: dateFilter === opt.value ? '#fff' : 'var(--text)' }}>
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--muted)', marginBottom: 8 }}>Custom range</p>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {[{ label: 'From', val: dateFrom, set: (v: string) => { setDateFrom(v); setDateFilter('custom'); setPage(0); } },
+                      { label: 'To', val: dateTo, set: (v: string) => { setDateTo(v); setDateFilter('custom'); setPage(0); } }].map(f => (
+                      <div key={f.label}>
+                        <label style={{ fontSize: 11, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>{f.label}</label>
+                        <input type="date" value={f.val} onChange={e => f.set(e.target.value)}
+                          style={{ width: '100%', height: 32, padding: '0 10px', fontSize: 12, border: '1px solid var(--border)', borderRadius: 6, outline: 'none', background: 'var(--surface2)', color: 'var(--text)' }}
+                          onFocus={e => (e.currentTarget.style.borderColor = '#111111')}
+                          onBlur={e => (e.currentTarget.style.borderColor = 'var(--border)')} />
+                      </div>
+                    ))}
+                  </div>
+                  {(dateFrom || dateTo) && (
+                    <button onClick={() => { setDateFrom(''); setDateTo(''); setDateFilter('all'); setPage(0); }}
+                      style={{ marginTop: 10, width: '100%', fontSize: 12, fontWeight: 500, padding: '6px', borderRadius: 7, border: '1px solid var(--border)', background: 'transparent', color: 'var(--muted)', cursor: 'pointer' }}>
+                      Clear range
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Stage filter */}
+            <div style={{ position: 'relative' }} ref={stageDropRef}>
+              <button onClick={() => setShowStageDrop(o => !o)}
+                style={{ height: 32, padding: '0 8px 0 10px', fontSize: 12, border: '1px solid', borderRadius: 7, background: 'var(--surface)', color: stageFilter ? 'var(--text)' : 'var(--muted)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5, minWidth: 118, borderColor: showStageDrop ? '#111111' : 'var(--border)' }}>
+                <span style={{ flex: 1, textAlign: 'left', fontSize: 13 }}>{stageFilter ? STAGE_LABELS[stageFilter] : 'All stages'}</span>
+                <svg style={{ transform: `rotate(${showStageDrop ? 180 : 0}deg)`, transition: 'transform 0.15s', flexShrink: 0 }} width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              {showStageDrop && (
+                <div style={{ position: 'absolute', zIndex: 20, right: 0, top: 'calc(100% + 4px)', background: '#fff', border: '1px solid var(--border)', borderRadius: 10, overflow: 'hidden', minWidth: 160, boxShadow: '0 8px 20px rgba(0,0,0,0.09)' }}>
+                  {[{ value: '', label: 'All stages' }, ...STAGES.map(s => ({ value: s, label: STAGE_LABELS[s] }))].map(opt => (
                     <button key={opt.value}
-                      onClick={() => { setDateFilter(opt.value); setDateFrom(''); setDateTo(''); setPage(0); setShowCalendar(false); }}
-                      className="text-xs font-medium px-3 py-2 rounded-lg border transition-colors text-left"
-                      style={{
-                        background: dateFilter === opt.value && dateFilter !== 'custom' ? '#EEF2FF' : '#F9FAFB',
-                        borderColor: dateFilter === opt.value && dateFilter !== 'custom' ? '#6366F1' : '#E5E7EB',
-                        color: dateFilter === opt.value && dateFilter !== 'custom' ? '#4F46E5' : '#374151',
-                      }}>
+                      onClick={() => { setStageFilter(opt.value); setVcFilter(false); setPage(0); setShowStageDrop(false); }}
+                      style={{ width: '100%', padding: '8px 14px', fontSize: 13, textAlign: 'left', display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', border: 'none', background: stageFilter === opt.value ? '#F5F4F0' : 'transparent', color: stageFilter === opt.value ? '#111111' : opt.value ? 'var(--text)' : 'var(--muted)', fontWeight: stageFilter === opt.value ? 600 : 400 }}
+                      onMouseEnter={e => { if (stageFilter !== opt.value) (e.currentTarget as HTMLButtonElement).style.background = '#F5F4F0'; }}
+                      onMouseLeave={e => { if (stageFilter !== opt.value) (e.currentTarget as HTMLButtonElement).style.background = 'transparent'; }}>
                       {opt.label}
+                      {stageFilter === opt.value && opt.value && <svg style={{ marginLeft: 'auto' }} width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#111111" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>}
                     </button>
                   ))}
                 </div>
-
-                {/* Custom range */}
-                <p className="text-xs font-semibold mb-2" style={{ color: '#6B7280' }}>Custom range</p>
-                <div className="space-y-2">
-                  <div>
-                    <label className="text-xs block mb-1" style={{ color: '#9CA3AF' }}>From</label>
-                    <input type="date" value={dateFrom}
-                      onChange={e => { setDateFrom(e.target.value); setDateFilter('custom'); setPage(0); }}
-                      className="w-full h-8 px-2.5 text-sm border rounded-lg outline-none"
-                      style={{ background: '#F9FAFB', borderColor: '#E5E7EB', color: '#374151' }}
-                      onFocus={e => (e.currentTarget.style.borderColor = '#6366F1')}
-                      onBlur={e => (e.currentTarget.style.borderColor = '#E5E7EB')} />
-                  </div>
-                  <div>
-                    <label className="text-xs block mb-1" style={{ color: '#9CA3AF' }}>To</label>
-                    <input type="date" value={dateTo}
-                      onChange={e => { setDateTo(e.target.value); setDateFilter('custom'); setPage(0); }}
-                      className="w-full h-8 px-2.5 text-sm border rounded-lg outline-none"
-                      style={{ background: '#F9FAFB', borderColor: '#E5E7EB', color: '#374151' }}
-                      onFocus={e => (e.currentTarget.style.borderColor = '#6366F1')}
-                      onBlur={e => (e.currentTarget.style.borderColor = '#E5E7EB')} />
-                  </div>
-                </div>
-                {(dateFrom || dateTo) && (
-                  <button onClick={() => { setDateFrom(''); setDateTo(''); setDateFilter('all'); setPage(0); }}
-                    className="mt-3 w-full text-xs font-medium py-1.5 rounded-lg border"
-                    style={{ borderColor: '#E5E7EB', color: '#6B7280' }}>
-                    Clear range
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-          <div className="relative" ref={stageDropRef}>
-            <button onClick={() => setShowStageDrop(o => !o)}
-              className="h-9 pl-3 pr-8 text-sm border rounded-lg flex items-center gap-2 transition-colors"
-              style={{ background: '#fff', borderColor: showStageDrop ? '#6366F1' : '#E5E7EB', color: stageFilter ? '#111827' : '#6B7280', minWidth: 130 }}>
-              <span className="flex-1 text-left truncate">{stageFilter ? STAGE_LABELS[stageFilter] : 'All stages'}</span>
-              <svg className="flex-shrink-0" style={{ transform: `rotate(${showStageDrop ? 180 : 0}deg)`, transition: 'transform 0.15s' }} width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#9CA3AF" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-            </button>
-            {showStageDrop && (
-              <div className="absolute z-20 mt-1 bg-white border rounded-xl shadow-lg overflow-hidden"
-                style={{ borderColor: '#E5E7EB', top: '100%', minWidth: 160 }}>
-                {[{ value: '', label: 'All stages' }, ...STAGES.map(s => ({ value: s, label: STAGE_LABELS[s] }))].map(opt => (
-                  <button key={opt.value}
-                    onClick={() => { setStageFilter(opt.value); setPage(0); setShowStageDrop(false); }}
-                    className="w-full px-3 py-2 text-sm text-left flex items-center gap-2 hover:bg-indigo-50 transition-colors"
-                    style={{ color: stageFilter === opt.value ? '#4F46E5' : opt.value ? '#111827' : '#6B7280', background: stageFilter === opt.value ? '#EEF2FF' : 'transparent', fontWeight: stageFilter === opt.value ? 600 : 400 }}>
-                    {opt.value && <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: stageFilter === opt.value ? '#4F46E5' : '#D1D5DB' }} />}
-                    {opt.label}
-                    {stageFilter === opt.value && opt.value && <svg className="ml-auto" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#4F46E5" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>}
-                  </button>
-                ))}
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </div>
 
-        {/* Stage pill filters */}
-        <div className="flex gap-1.5 mt-2.5 overflow-x-auto">
+        {/* Filter pills */}
+        <div style={{ display: 'flex', gap: 5, overflowX: 'auto', paddingBottom: 12, alignItems: 'center' }}>
+          {/* Video Call toggle — independent, combinable with stage */}
           <button
-            onClick={() => { setVcFilter(v => !v); setPage(0); }}
-            className="flex-shrink-0 text-xs font-semibold px-3 py-1 rounded-full transition-all flex items-center gap-1.5"
-            style={{ background: vcFilter ? '#4F46E5' : '#F3F4F6', color: vcFilter ? '#fff' : '#6B7280', border: `1px solid ${vcFilter ? '#4F46E5' : '#E5E7EB'}` }}>
-            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+            onClick={() => { setVcFilter(v => !v); setStageFilter(''); setPage(0); }}
+            style={{ flexShrink: 0, fontSize: 11, fontWeight: 600, padding: '4px 10px', borderRadius: 20, border: '1px solid', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5, background: vcFilter ? '#111111' : 'var(--surface)', color: vcFilter ? '#fff' : 'var(--muted)', borderColor: vcFilter ? '#111111' : 'var(--border)', transition: 'all 0.12s' }}>
+            <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
             Video Call
           </button>
-          {STAGES.map(s => (
-            <button key={s}
-              onClick={() => { setStageFilter(stageFilter === s ? '' : s); setPage(0); }}
-              className={`flex-shrink-0 text-xs font-semibold px-3 py-1 rounded-full transition-all ${STAGE_COLORS[s]}`}
-              style={{ opacity: stageFilter && stageFilter !== s ? 0.3 : 1 }}>
-              {STAGE_LABELS[s]}
-            </button>
-          ))}
-          {stageFilter && (
-            <button onClick={() => { setStageFilter(''); setPage(0); }}
-              className="flex-shrink-0 text-xs font-medium px-2.5 py-1 rounded-full border"
-              style={{ borderColor: '#D1D5DB', color: '#6B7280', background: '#fff' }}>
+
+          {/* Divider */}
+          <div style={{ width: 1, height: 16, background: 'var(--border)', flexShrink: 0 }} />
+
+          {/* Stage pills — independent, combinable with VC */}
+          {STAGES.map(s => {
+            const badge = STAGE_BADGE[s];
+            const isActive = stageFilter === s;
+            return (
+              <button key={s}
+                onClick={() => { setStageFilter(stageFilter === s ? '' : s); setVcFilter(false); setPage(0); }}
+                style={{ flexShrink: 0, fontSize: 11, fontWeight: 600, padding: '4px 11px', borderRadius: 20, border: '1px solid', cursor: 'pointer', transition: 'all 0.12s', background: isActive ? '#111111' : badge?.bg ?? 'var(--surface)', color: isActive ? '#fff' : badge?.color ?? 'var(--text)', borderColor: isActive ? '#111111' : badge?.border ?? 'var(--border)' }}>
+                {STAGE_LABELS[s]}
+              </button>
+            );
+          })}
+
+          {/* Clear filters */}
+          {(vcFilter || stageFilter) && (
+            <button onClick={() => { setVcFilter(false); setStageFilter(''); setPage(0); }}
+              style={{ flexShrink: 0, fontSize: 11, fontWeight: 500, padding: '4px 10px', borderRadius: 20, border: '1px solid var(--border)', cursor: 'pointer', background: 'transparent', color: 'var(--muted)', marginLeft: 2 }}>
               ✕ Clear
             </button>
           )}
@@ -308,74 +314,77 @@ export default function LeadsPage() {
       </div>
 
       {/* ── Table ── */}
-      <div className="flex-1 overflow-auto p-5">
-        <div className="rounded-xl overflow-hidden bg-white" style={{ border: '1px solid #E5E7EB', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+      <div style={{ flex: 1, overflow: 'auto', padding: '0 24px 16px' }}>
+        <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, overflow: 'hidden' }}>
           {loading ? (
-            <div className="flex items-center justify-center h-40">
-              <div className="w-5 h-5 rounded-full border-2 border-t-transparent animate-spin" style={{ borderColor: '#4F46E5' }} />
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 160 }}>
+              <div style={{ width: 20, height: 20, borderRadius: '50%', border: '2px solid #111111', borderTopColor: 'transparent', animation: 'spin 0.7s linear infinite' }} />
             </div>
           ) : leads.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-40 gap-2">
-              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#D1D5DB" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: 160, gap: 8 }}>
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--border)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
               </svg>
-              <p className="text-sm font-medium" style={{ color: '#374151' }}>No leads found</p>
-              <p className="text-xs" style={{ color: '#9CA3AF' }}>Try adjusting your search or filters</p>
+              <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', margin: 0 }}>No leads found</p>
+              <p style={{ fontSize: 12, color: 'var(--muted)', margin: 0 }}>Try adjusting your search or filters</p>
             </div>
           ) : (
-            <table className="w-full text-sm border-collapse">
+            <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse' }}>
               <thead>
-                <tr style={{ background: '#F9FAFB' }}>
-                  {['Name & Phone', 'Stage', 'Source', 'Date', ''].map(h => (
-                    <th key={h} className="text-left px-5 py-3 text-xs font-semibold uppercase tracking-wide"
-                      style={{ color: '#6B7280', borderBottom: '1px solid #E5E7EB' }}>
+                <tr style={{ background: 'var(--surface2)' }}>
+                  {[['Name & Phone', '30%'], ['Stage', '14%'], ['Source', '30%'], ['Date', '14%'], ['', '12%']].map(([h, w]) => (
+                    <th key={h} style={{ textAlign: 'left', padding: '8px 16px', fontSize: 10, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--muted)', borderBottom: '1px solid var(--border)', width: w }}>
                       {h}
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {leads.map(lead => (
-                  <tr key={lead.id}
-                    className="cursor-pointer transition-colors"
-                    style={{ background: '#fff', borderBottom: '1px solid #F3F4F6' }}
-                    onClick={() => setSelectedId(lead.id)}
-                    onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = '#F5F3FF'; }}
-                    onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = '#fff'; }}>
-                    <td className="px-5 py-3">
-                      <p className="font-semibold text-sm" style={{ color: '#111827' }}>{lead.name}</p>
-                      <p className="text-xs mt-0.5" style={{ color: '#6B7280' }}>{lead.phone}</p>
-                    </td>
-                    <td className="px-5 py-3">
-                      <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${STAGE_COLORS[lead.stage] ?? ''}`}>
-                        {STAGE_LABELS[lead.stage] ?? lead.stage}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3">
-                      <p className="text-xs font-medium" style={{ color: '#111827' }}>
-                        {SOURCE_LABELS[lead.source] ?? lead.source}
-                      </p>
-                      {(lead.campaign_name || lead.adset_name || lead.ad_name) && (
-                        <p className="text-xs truncate max-w-[180px] mt-0.5" style={{ color: '#9CA3AF' }}>
-                          {[lead.campaign_name, lead.adset_name, lead.ad_name].filter(Boolean).join(' | ')}
-                        </p>
-                      )}
-                    </td>
-                    <td className="px-5 py-3 text-xs whitespace-nowrap" style={{ color: '#6B7280' }}>
-                      {prettyDate(lead.created_at)}
-                    </td>
-                    <td className="px-5 py-3">
-                      <button
-                        onClick={e => { e.stopPropagation(); setSelectedId(lead.id); }}
-                        className="text-xs font-semibold px-3 py-1.5 rounded-lg border transition-colors whitespace-nowrap"
-                        style={{ background: '#EEF2FF', color: '#4F46E5', borderColor: '#C7D2FE' }}
-                        onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = '#4F46E5'; (e.currentTarget as HTMLButtonElement).style.color = '#fff'; }}
-                        onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = '#EEF2FF'; (e.currentTarget as HTMLButtonElement).style.color = '#4F46E5'; }}>
-                        View Details
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                {leads.map((lead, i) => {
+                  const badge = STAGE_BADGE[lead.stage];
+                  return (
+                    <tr key={lead.id}
+                      style={{ background: 'var(--surface)', borderBottom: i < leads.length - 1 ? '1px solid var(--border)' : 'none', cursor: 'pointer', transition: 'background 0.1s' }}
+                      onClick={() => setSelectedId(lead.id)}
+                      onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'var(--surface2)'; }}
+                      onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'var(--surface)'; }}>
+                      <td style={{ padding: '10px 16px' }}>
+                        <p style={{ fontWeight: 600, fontSize: 13, color: 'var(--text)', margin: 0 }}>{lead.name}</p>
+                        <p style={{ fontSize: 11, color: 'var(--muted)', margin: '1px 0 0' }}>{lead.phone}</p>
+                      </td>
+                      <td style={{ padding: '10px 16px' }}>
+                        <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 20, border: '1px solid', background: badge?.bg ?? 'var(--surface2)', color: badge?.color ?? 'var(--muted)', borderColor: badge?.border ?? 'var(--border)' }}>
+                          {STAGE_LABELS[lead.stage] ?? lead.stage}
+                        </span>
+                      </td>
+                      <td style={{ padding: '10px 16px' }}>
+                        <p style={{ fontSize: 12, fontWeight: 500, color: 'var(--text)', margin: 0 }}>{SOURCE_LABELS[lead.source] ?? lead.source}</p>
+                        {(lead.campaign_name || lead.adset_name || lead.ad_name) && (
+                          <p style={{ fontSize: 11, color: 'var(--muted)', margin: '1px 0 0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 200 }}>
+                            {[lead.campaign_name, lead.adset_name, lead.ad_name].filter(Boolean).join(' | ')}
+                          </p>
+                        )}
+                      </td>
+                      <td style={{ padding: '10px 16px', fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap' }}>
+                        {prettyDate(lead.created_at)}
+                      </td>
+                      <td style={{ padding: '10px 16px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          {!lead.first_response_at && lead.stage === 'incoming' && (
+                            <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#DC2626', flexShrink: 0, boxShadow: '0 0 0 3px rgba(220,38,38,0.2)' }} title="Never contacted" />
+                          )}
+                          <button
+                            onClick={e => { e.stopPropagation(); setSelectedId(lead.id); }}
+                            style={{ fontSize: 11, fontWeight: 500, padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', cursor: 'pointer', whiteSpace: 'nowrap', transition: 'all 0.1s' }}
+                            onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = '#111111'; (e.currentTarget as HTMLButtonElement).style.color = '#fff'; (e.currentTarget as HTMLButtonElement).style.borderColor = '#111111'; }}
+                            onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = 'var(--surface)'; (e.currentTarget as HTMLButtonElement).style.color = 'var(--text)'; (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--border)'; }}>
+                            View Details
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           )}
@@ -383,22 +392,16 @@ export default function LeadsPage() {
       </div>
 
       {/* ── Pagination ── */}
-      <div className="flex items-center justify-between px-5 py-3 bg-white border-t" style={{ borderColor: '#E5E7EB' }}>
-        <span className="text-xs" style={{ color: '#6B7280' }}>
-          {leads.length} leads &nbsp;·&nbsp; Page {page + 1}
-        </span>
-        <div className="flex gap-2">
-          <button onClick={() => setPage(p => Math.max(0, p - 1))} disabled={page === 0}
-            className="px-3 py-1.5 rounded-lg text-xs font-medium disabled:opacity-30 border transition-colors"
-            style={{ background: '#fff', borderColor: '#E5E7EB', color: '#374151' }}>
-            ← Previous
-          </button>
-          <button onClick={() => setPage(p => p + 1)} disabled={leads.length < PAGE_SIZE}
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-30 transition-colors text-white"
-            style={{ background: '#4F46E5' }}>
-            Next →
-          </button>
-        </div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6, padding: '8px 24px 12px' }}>
+        <button onClick={() => setPage(p => Math.max(0, p - 1))} disabled={page === 0}
+          style={{ padding: '4px 12px', borderRadius: 6, fontSize: 12, fontWeight: 500, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', cursor: page === 0 ? 'default' : 'pointer', opacity: page === 0 ? 0.3 : 1 }}>
+          ← Prev
+        </button>
+        <span style={{ fontSize: 12, color: 'var(--muted)', padding: '0 4px' }}>Page {page + 1}</span>
+        <button onClick={() => setPage(p => p + 1)} disabled={leads.length < PAGE_SIZE}
+          style={{ padding: '4px 12px', borderRadius: 6, fontSize: 12, fontWeight: 600, border: 'none', background: '#111111', color: '#fff', cursor: leads.length < PAGE_SIZE ? 'default' : 'pointer', opacity: leads.length < PAGE_SIZE ? 0.3 : 1 }}>
+          Next →
+        </button>
       </div>
     </div>
   );

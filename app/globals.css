@@ -2,32 +2,32 @@
 
 :root {
   /* ── Brand / Accent ── */
-  --primary: #4F46E5;
-  --primary-hover: #4338CA;
-  --primary-light: #6366F1;
-  --primary-muted: #EEF2FF;
+  --primary: #111111;
+  --primary-hover: #333333;
+  --primary-light: #444444;
+  --primary-muted: #F0EFE9;
 
   /* ── Layout ── */
-  --sidebar: #0C0C0C;
-  --sidebar-hover: rgba(255,255,255,0.06);
-  --bg: #F3F4F6;
+  --sidebar: #EDEBE3;
+  --sidebar-hover: rgba(0,0,0,0.05);
+  --bg: #EDEBE3;
   --surface: #FFFFFF;
-  --surface2: #F9FAFB;
+  --surface2: #F5F4F0;
 
   /* ── Tokens ── */
-  --border: #E5E7EB;
-  --text: #111827;
-  --muted: #6B7280;
-  --card-shadow: 0 1px 4px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.04);
+  --border: #E0DDD6;
+  --text: #1A1916;
+  --muted: #8C8B85;
+  --card-shadow: 0 1px 3px rgba(0,0,0,0.06), 0 0 0 1px rgba(0,0,0,0.04);
 
   /* ── Semantic ── */
   --success: #16A34A;
   --success-bg: #F0FDF4;
-  --warning: #CA8A04;
-  --warning-bg: #FEFCE8;
+  --warning: #92400E;
+  --warning-bg: #FFFBEB;
   --danger: #DC2626;
   --danger-bg: #FEF2F2;
-  --teal: #0891B2;
+  --teal: #0E7490;
   --teal-bg: #ECFEFF;
 
   /* ── Legacy aliases ── */
@@ -60,13 +60,13 @@ html, body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  letter-spacing: -0.01em;
+  letter-spacing: 0;
 }
 
 ::-webkit-scrollbar { width: 5px; height: 5px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: #c5bfda; }
+::-webkit-scrollbar-thumb:hover { background: #C5C2BA; }
 
 input[type="date"],
 input[type="datetime-local"],
@@ -77,3 +77,6 @@ input[type="time"] { color-scheme: light; }
 
 /* Square-friendly inputs */
 input, select, textarea { border-radius: 6px; }
+
+/* Hide Next.js dev indicators */
+nextjs-portal { display: none !important; }

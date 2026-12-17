@@ -87,11 +87,11 @@ export default function DashboardPage() {
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 
   const kpiCards = [
-    { label: 'Total Leads', value: kpi?.total ?? 0, accent: '#2563EB', note: 'All time', href: '/leads' },
-    { label: 'New Today', value: kpi?.today ?? 0, accent: '#16A34A', note: 'Added today', href: '/leads' },
-    { label: 'Follow-ups Due', value: kpi?.followups_due ?? 0, accent: '#CA8A04', note: 'Due today', href: '/followups' },
-    { label: 'SLA Breaches', value: kpi?.sla_breached ?? 0, accent: '#DC2626', note: 'Unresolved', href: '/leads' },
-    { label: 'Calls Today', value: kpi?.calls_today ?? 0, accent: '#0891B2', note: 'Logged calls', href: '/leads' },
+    { label: 'Total', value: kpi?.total ?? 0, featured: true, note: 'All leads', href: '/leads' },
+    { label: 'New Today', value: kpi?.today ?? 0, featured: false, note: 'Added today', href: '/leads' },
+    { label: 'Follow-ups Due', value: kpi?.followups_due ?? 0, featured: false, note: 'Due today', href: '/followups' },
+    { label: 'SLA Breaches', value: kpi?.sla_breached ?? 0, featured: false, note: 'Unresolved', href: '/leads' },
+    { label: 'Calls Today', value: kpi?.calls_today ?? 0, featured: false, note: 'Logged calls', href: '/leads' },
   ];
 
   if (loading) {
@@ -107,37 +107,36 @@ export default function DashboardPage() {
 
       {/* Welcome row */}
       <div style={{ marginBottom: 28 }}>
-        <h2 style={{ fontSize: 20, fontWeight: 700, color: 'var(--text)', margin: 0, letterSpacing: '-0.03em' }}>
+        <p style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--muted)', margin: '0 0 6px' }}>
+          Live Overview
+        </p>
+        <h2 style={{ fontSize: 28, fontWeight: 700, color: 'var(--text)', margin: 0, lineHeight: 1.1 }}>
           {greeting}, {profile?.display_name ?? 'there'}
         </h2>
-        <p style={{ fontSize: 13, color: 'var(--muted)', margin: '4px 0 0', letterSpacing: '-0.01em' }}>
-          {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-        </p>
       </div>
 
       {/* KPI strip */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 16, marginBottom: 28 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 12, marginBottom: 28 }}>
         {kpiCards.map(card => (
           <Link key={card.label} href={card.href} style={{
             display: 'block',
             textDecoration: 'none',
-            background: 'var(--surface)',
+            background: card.featured ? '#111111' : 'var(--surface)',
             border: '1px solid var(--border)',
-            borderRadius: 12,
-            padding: '20px 20px 18px',
-            borderTop: `3px solid ${card.accent}`,
+            borderRadius: 10,
+            padding: '18px 18px 16px',
             cursor: 'pointer',
             transition: 'box-shadow 0.15s, transform 0.1s',
           }}
-          onMouseEnter={e => { (e.currentTarget as HTMLElement).style.boxShadow = '0 4px 12px rgba(0,0,0,0.1)'; (e.currentTarget as HTMLElement).style.transform = 'translateY(-1px)'; }}
+          onMouseEnter={e => { (e.currentTarget as HTMLElement).style.boxShadow = '0 4px 14px rgba(0,0,0,0.12)'; (e.currentTarget as HTMLElement).style.transform = 'translateY(-1px)'; }}
           onMouseLeave={e => { (e.currentTarget as HTMLElement).style.boxShadow = 'none'; (e.currentTarget as HTMLElement).style.transform = 'none'; }}>
-            <p style={{ fontSize: 28, fontWeight: 800, color: 'var(--text)', margin: 0, letterSpacing: '-0.04em', lineHeight: 1 }}>
-              {card.value}
-            </p>
-            <p style={{ fontSize: 12, fontWeight: 600, color: 'var(--text)', margin: '8px 0 2px', letterSpacing: '-0.01em' }}>
+            <p style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase', color: card.featured ? 'rgba(255,255,255,0.5)' : 'var(--muted)', margin: '0 0 8px' }}>
               {card.label}
             </p>
-            <p style={{ fontSize: 11, color: 'var(--muted)', margin: 0 }}>{card.note}</p>
+            <p style={{ fontSize: 32, fontWeight: 700, color: card.featured ? '#ffffff' : 'var(--text)', margin: 0, lineHeight: 1 }}>
+              {card.value}
+            </p>
+            <p style={{ fontSize: 11, color: card.featured ? 'rgba(255,255,255,0.4)' : 'var(--muted)', margin: '6px 0 0' }}>{card.note}</p>
           </Link>
         ))}
       </div>

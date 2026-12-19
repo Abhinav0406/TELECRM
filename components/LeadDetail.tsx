@@ -59,7 +59,7 @@ function DateTimePicker({ value, onChange }: { value: string; onChange: (v: stri
         style={{
           width:'100%', height: 32, padding:'0 10px', fontSize:12, outline:'none',
           border:'1px solid', borderColor: open ? '#111111' : 'var(--border)',
-          borderRadius: 7, background:'var(--surface2)', cursor:'pointer',
+          borderRadius: 7, background:'var(--surface)', cursor:'pointer',
           display:'flex', alignItems:'center', gap: 7,
           color: value ? 'var(--text)' : 'var(--muted)',
         }}>
@@ -468,11 +468,11 @@ export default function LeadDetail({ leadId, onClose, onRefresh }: Props) {
   });
 
   // ── Reusable card header ──────────────────────────────────────────────────
-  const CardHeader = ({ icon, title, action }: { icon: React.ReactNode; title: string; action?: React.ReactNode }) => (
-    <div className="px-4 py-3 flex items-center justify-between border-b" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
+  const CardHeader = ({ icon, title, action, color = '#111111' }: { icon: React.ReactNode; title: string; action?: React.ReactNode; color?: string }) => (
+    <div className="px-4 py-3 flex items-center justify-between border-b" style={{ borderColor: 'var(--border)', background: 'var(--surface)', borderLeft: `3px solid ${color}` }}>
       <div className="flex items-center gap-2">
-        <span style={{ color: 'var(--muted)', display: 'flex' }}>{icon}</span>
-        <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>{title}</span>
+        <span style={{ color, display: 'flex' }}>{icon}</span>
+        <span style={{ fontSize: 15, fontWeight: 700, color, letterSpacing: '-0.01em' }}>{title}</span>
       </div>
       {action}
     </div>
@@ -510,9 +510,9 @@ export default function LeadDetail({ leadId, onClose, onRefresh }: Props) {
                 <textarea value={fuNote} onChange={e => setFuNote(e.target.value)} rows={3}
                   placeholder="e.g. Call back to discuss pricing…"
                   className="w-full rounded-xl px-3 py-2.5 text-sm border outline-none resize-none"
-                  style={{ background: 'var(--surface2)', borderColor: 'var(--border)', color: 'var(--text)' }}
-                  onFocus={e => (e.currentTarget.style.borderColor = '#111111')}
-                  onBlur={e => (e.currentTarget.style.borderColor = 'var(--border)')} />
+                  style={{ background: 'var(--surface)', borderColor: '#C8C8D0', color: 'var(--text)', boxShadow: '0 1px 2px rgba(0,0,0,0.06)' }}
+                  onFocus={e => (e.currentTarget.style.borderColor = '#2563EB')}
+                  onBlur={e => (e.currentTarget.style.borderColor = '#C8C8D0')} />
               </div>
               <div className="flex gap-2 pt-1">
                 <button onClick={() => void createFollowUp()} disabled={fuBusy || !fuDueAt}
@@ -614,6 +614,7 @@ export default function LeadDetail({ leadId, onClose, onRefresh }: Props) {
             <CardHeader
               icon={<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>}
               title="Lead Details (Edit)"
+              color="#2563EB"
               action={
                 <button onClick={() => { setShowFieldSearch(s => !s); setFieldSearch(''); }}
                   className="flex items-center gap-1.5 h-8 px-3 text-xs font-medium border rounded-lg transition-colors"
@@ -630,9 +631,9 @@ export default function LeadDetail({ leadId, onClose, onRefresh }: Props) {
                 <input type="text" value={fieldSearch} onChange={e => setFieldSearch(e.target.value)}
                   placeholder="Search fields…" autoFocus
                   className="h-9 rounded-lg px-3 text-sm border outline-none w-full"
-                  style={{ background: 'var(--surface2)', borderColor: 'var(--border)', color: 'var(--text)' }}
-                  onFocus={e => (e.currentTarget.style.borderColor = '#111111')}
-                  onBlur={e => (e.currentTarget.style.borderColor = 'var(--border)')} />
+                  style={{ background: 'var(--surface)', borderColor: '#C8C8D0', color: 'var(--text)', boxShadow: '0 1px 2px rgba(0,0,0,0.06)' }}
+                  onFocus={e => (e.currentTarget.style.borderColor = '#2563EB')}
+                  onBlur={e => (e.currentTarget.style.borderColor = '#C8C8D0')} />
               </div>
             )}
             <div className="p-5">
@@ -659,7 +660,7 @@ export default function LeadDetail({ leadId, onClose, onRefresh }: Props) {
                                 : <><line x1="17" y1="10" x2="3" y2="10"/><line x1="21" y1="6" x2="3" y2="6"/><line x1="21" y1="14" x2="3" y2="14"/><line x1="17" y1="18" x2="3" y2="18"/></>
                               }
                             </svg>
-                            <label className="text-xs font-medium truncate" title={field.label} style={{ color: 'var(--muted)' }}>
+                            <label className="text-xs font-semibold truncate" title={field.label} style={{ color: '#2563EB' }}>
                               {field.label}{field.is_required && <span style={{ color: '#EF4444' }} className="ml-0.5">*</span>}
                             </label>
                           </div>
@@ -671,9 +672,9 @@ export default function LeadDetail({ leadId, onClose, onRefresh }: Props) {
                               onChange={e => setFieldEdits(prev => ({ ...prev, [field.id]: e.target.value }))}
                               placeholder={`e.g. ${field.label}`}
                               className="w-full h-9 rounded-lg px-3 text-sm border outline-none"
-                              style={{ background: 'var(--surface2)', borderColor: 'var(--border)', color: 'var(--text)' }}
-                              onFocus={e => (e.currentTarget.style.borderColor = '#111111')}
-                              onBlur={e => (e.currentTarget.style.borderColor = 'var(--border)')}
+                              style={{ background: 'var(--surface)', borderColor: '#C8C8D0', color: 'var(--text)', boxShadow: '0 1px 2px rgba(0,0,0,0.06)' }}
+                              onFocus={e => (e.currentTarget.style.borderColor = '#2563EB')}
+                              onBlur={e => (e.currentTarget.style.borderColor = '#C8C8D0')}
                             />
                           )}
                           {field.field_type === 'single_select' && (() => {
@@ -799,6 +800,7 @@ export default function LeadDetail({ leadId, onClose, onRefresh }: Props) {
             <CardHeader
               icon={<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>}
               title={`Activity${timeline.length > 0 ? ` (${timeline.length})` : ''}`}
+              color="#16A34A"
             />
             <div className="px-4 pt-4 pb-2 max-h-[420px] overflow-y-auto">
               {filteredTimeline.length === 0 ? (
@@ -837,29 +839,12 @@ export default function LeadDetail({ leadId, onClose, onRefresh }: Props) {
         <div className="space-y-4">
 
           {/* MOVE STAGE — top of right column */}
-          <div className="rounded-xl border" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
-            <button
-              onClick={() => setMoveStageOpen(o => !o)}
-              className="w-full px-4 py-2.5 flex items-center justify-between transition-colors"
-              onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'var(--surface2)'; }}
-              onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'transparent'; }}
-              style={{ borderBottom: moveStageOpen ? '1px solid var(--border)' : 'none' }}>
-              <div className="flex items-center gap-2">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#111111" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
-                <span className="font-semibold text-sm" style={{ color: 'var(--text)' }}>Move Stage</span>
-                {!moveStageOpen && (
-                  <span className="text-xs px-2 py-0.5 rounded-full" style={{ background: '#F0EFE9', color: '#111111' }}>
-                    {STAGE_LABELS[lead.stage] ?? lead.stage}
-                  </span>
-                )}
-              </div>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
-                style={{ transform: moveStageOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }}>
-                <polyline points="6 9 12 15 18 9"/>
-              </svg>
-            </button>
-            {moveStageOpen && (
-              <div className="p-3 space-y-2.5">
+          <div className="rounded-xl border" style={{ background: 'var(--surface)', borderColor: 'var(--border)', borderLeft: '3px solid #DC2626' }}>
+            <div className="px-4 py-3 flex items-center gap-2 border-b" style={{ borderColor: 'var(--border)' }}>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#DC2626" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+                <span style={{ fontSize: 15, fontWeight: 700, color: '#DC2626', letterSpacing: '-0.01em' }}>Move Stage</span>
+            </div>
+            <div className="p-3 space-y-2.5">
                 <div className="relative" ref={stageDropRef}>
                   <button
                     onClick={() => setStageDropOpen(o => !o)}
@@ -897,7 +882,7 @@ export default function LeadDetail({ leadId, onClose, onRefresh }: Props) {
                     <textarea value={reason} onChange={e => setReason(e.target.value)} rows={2}
                       placeholder="Reason for stage change…"
                       className="w-full px-3 py-2 text-sm border outline-none resize-none rounded-lg"
-                      style={{ background: 'var(--surface2)', borderColor: 'var(--border)', color: 'var(--text)' }}
+                      style={{ background: 'var(--surface)', borderColor: '#C8C8D0', color: 'var(--text)', boxShadow: '0 1px 2px rgba(0,0,0,0.06)' }}
                       onFocus={e => (e.currentTarget.style.borderColor = '#111111')}
                       onBlur={e => (e.currentTarget.style.borderColor = 'var(--border)')} />
                     <button onClick={() => void changeStage()} disabled={busy || !reason.trim()}
@@ -908,7 +893,6 @@ export default function LeadDetail({ leadId, onClose, onRefresh }: Props) {
                   </>
                 )}
               </div>
-            )}
           </div>
 
           {/* LOG CALL ATTEMPT — always open */}
@@ -916,12 +900,13 @@ export default function LeadDetail({ leadId, onClose, onRefresh }: Props) {
             <CardHeader
               icon={<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.63a19.79 19.79 0 01-3.07-8.67A2 2 0 012 .84h3a2 2 0 012 1.72 12.84 12.84 0 00.7 2.81 2 2 0 01-.45 2.11L6.09 8.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45 12.84 12.84 0 002.81.7A2 2 0 0122 16.92z"/></svg>}
               title="Log Call Attempt"
+              color="#EA580C"
             />
             <div className="p-3">
               <textarea value={callNote} onChange={e => setCallNote(e.target.value)} rows={3}
                 placeholder="Write notes about the call (e.g. No answer, Interested, Callback etc.)"
                 className="w-full px-3 py-2 text-sm border outline-none resize-none rounded-lg mb-2.5"
-                style={{ background: 'var(--surface2)', borderColor: 'var(--border)', color: 'var(--text)' }}
+                style={{ background: 'var(--surface)', borderColor: '#C8C8D0', color: 'var(--text)', boxShadow: '0 1px 2px rgba(0,0,0,0.06)' }}
                 onFocus={e => (e.currentTarget.style.borderColor = '#111111')}
                 onBlur={e => (e.currentTarget.style.borderColor = 'var(--border)')} />
               <button onClick={() => void logCall()} disabled={busy || !callNote.trim()}
@@ -937,6 +922,7 @@ export default function LeadDetail({ leadId, onClose, onRefresh }: Props) {
             <CardHeader
               icon={<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>}
               title={`Follow Ups${followUps.length > 0 ? ` (${followUps.length})` : ''}`}
+              color="#7C3AED"
               action={
                 <button onClick={() => { setFuShowCreate(true); setFuMsg(''); }}
                   className="flex items-center gap-1 h-8 px-3 text-xs font-semibold text-white rounded-lg"
@@ -1017,12 +1003,13 @@ export default function LeadDetail({ leadId, onClose, onRefresh }: Props) {
             <CardHeader
               icon={<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>}
               title="Internal Note"
+              color="#0891B2"
             />
             <div className="p-4 space-y-2.5">
               <textarea value={noteText} onChange={e => setNoteText(e.target.value)} rows={3}
                 placeholder="Add a private note visible only to your team…"
                 className="w-full px-3 py-2 text-sm border outline-none resize-none rounded-lg"
-                style={{ background: 'var(--surface2)', borderColor: 'var(--border)', color: 'var(--text)' }}
+                style={{ background: 'var(--surface)', borderColor: '#C8C8D0', color: 'var(--text)', boxShadow: '0 1px 2px rgba(0,0,0,0.06)' }}
                 onFocus={e => (e.currentTarget.style.borderColor = '#111111')}
                 onBlur={e => (e.currentTarget.style.borderColor = 'var(--border)')} />
               <button onClick={() => void addNote()} disabled={busy || !noteText.trim()}

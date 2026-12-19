@@ -1,9 +1,133 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef, useCallback } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { createClient, type Profile } from '@/lib/supabase';
+
+// ── Global Search overlay ─────────────────────────────────────────────────────
+type SearchResult = { id: string; name: string; phone: string; stage: string; campaign_name: string | null };
+const STAGE_LABELS_SEARCH: Record<string, string> = {
+  incoming: 'Incoming', screening: 'Screening', processing: 'Processing',
+  pre_visit: 'Pre-Visit', post_visit: 'Post-Visit', deal_closed: 'Deal Closed',
+  general_enquiry: 'General Enquiry', junk: 'Junk',
+};
+const STAGE_COLORS_SEARCH: Record<string, { bg: string; color: string }> = {
+  incoming: { bg: '#EFF6FF', color: '#1D4ED8' },
+  screening: { bg: '#F5F3FF', color: '#6D28D9' },
+  processing: { bg: '#ECFEFF', color: '#0E7490' },
+  pre_visit: { bg: '#FFFBEB', color: '#92400E' },
+  post_visit: { bg: '#FFF7ED', color: '#9A3412' },
+  deal_closed: { bg: '#F0FDF4', color: '#14532D' },
+  general_enquiry: { bg: '#F0FDFA', color: '#134E4A' },
+  junk: { bg: '#F5F4F0', color: '#8C8B85' },
+};
+
+function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const router = useRouter();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<SearchResult[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [cursor, setCursor] = useState(0);
+  const debounceRef = useRef<ReturnType<typeof setTimeout>>();
+
+  useEffect(() => {
+    if (open) { setQuery(''); setResults([]); setCursor(0); setTimeout(() => inputRef.current?.focus(), 60); }
+  }, [open]);
+
+  const search = useCallback(async (q: string) => {
+    if (!q.trim()) { setResults([]); return; }
+    setSearching(true);
+    const supabase = createClient();
+    const { data } = await supabase.from('leads').select('id, name, phone, stage, campaign_name')
+      .or(`name.ilike.%${q}%,phone.ilike.%${q}%,campaign_name.ilike.%${q}%`)
+      .order('created_at', { ascending: false }).limit(8);
+    setResults((data as SearchResult[]) ?? []);
+    setSearching(false);
+    setCursor(0);
+  }, []);
+
+  useEffect(() => {
+    clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => void search(query), 220);
+    return () => clearTimeout(debounceRef.current);
+  }, [query, search]);
+
+  function openLead(id: string) {
+    onClose();
+    router.push(`/leads?open=${id}`);
+  }
+
+  function handleKey(e: React.KeyboardEvent) {
+    if (e.key === 'Escape') { onClose(); return; }
+    if (e.key === 'ArrowDown') { e.preventDefault(); setCursor(c => Math.min(c + 1, results.length - 1)); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); setCursor(c => Math.max(c - 1, 0)); }
+    if (e.key === 'Enter' && results[cursor]) openLead(results[cursor].id);
+  }
+
+  if (!open) return null;
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 100, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', paddingTop: 80 }}
+      onClick={onClose}>
+      <div style={{ width: '100%', maxWidth: 560, background: '#fff', borderRadius: 14, boxShadow: '0 24px 64px rgba(0,0,0,0.22)', overflow: 'hidden' }}
+        onClick={e => e.stopPropagation()}>
+        {/* Search input */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderBottom: '1px solid var(--border)' }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input ref={inputRef} value={query} onChange={e => setQuery(e.target.value)} onKeyDown={handleKey}
+            placeholder="Search leads by name, phone, campaign…"
+            style={{ flex: 1, fontSize: 15, border: 'none', outline: 'none', color: 'var(--text)', background: 'transparent' }} />
+          {searching && <div style={{ width: 14, height: 14, borderRadius: '50%', border: '2px solid #111', borderTopColor: 'transparent', animation: 'spin 0.7s linear infinite', flexShrink: 0 }} />}
+          <kbd style={{ fontSize: 10, fontWeight: 600, padding: '2px 6px', borderRadius: 4, background: 'var(--surface2)', color: 'var(--muted)', border: '1px solid var(--border)', fontFamily: 'monospace' }}>Esc</kbd>
+        </div>
+        {/* Results */}
+        {results.length > 0 ? (
+          <div style={{ maxHeight: 380, overflowY: 'auto' }}>
+            {results.map((r, i) => {
+              const sc = STAGE_COLORS_SEARCH[r.stage];
+              return (
+                <button key={r.id} onClick={() => openLead(r.id)}
+                  style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', border: 'none', background: i === cursor ? 'var(--surface2)' : 'transparent', cursor: 'pointer', textAlign: 'left', borderBottom: i < results.length - 1 ? '1px solid var(--border)' : 'none' }}
+                  onMouseEnter={() => setCursor(i)}>
+                  <div style={{ width: 34, height: 34, borderRadius: 8, background: '#111111', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 11, fontWeight: 700, flexShrink: 0 }}>
+                    {r.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()}
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <p style={{ margin: 0, fontWeight: 600, fontSize: 13, color: 'var(--text)' }}>{r.name}</p>
+                    <p style={{ margin: '1px 0 0', fontSize: 11, color: 'var(--muted)' }}>{r.phone}{r.campaign_name ? ` · ${r.campaign_name}` : ''}</p>
+                  </div>
+                  <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 20, background: sc?.bg ?? 'var(--surface2)', color: sc?.color ?? 'var(--muted)', flexShrink: 0 }}>
+                    {STAGE_LABELS_SEARCH[r.stage] ?? r.stage}
+                  </span>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                </button>
+              );
+            })}
+          </div>
+        ) : query.trim() && !searching ? (
+          <div style={{ padding: '24px 16px', textAlign: 'center' }}>
+            <p style={{ fontSize: 13, color: 'var(--muted)', margin: 0 }}>No leads found for &ldquo;{query}&rdquo;</p>
+          </div>
+        ) : !query.trim() ? (
+          <div style={{ padding: '16px', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <p style={{ width: '100%', fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--muted)', margin: '0 0 6px' }}>Tip</p>
+            <p style={{ fontSize: 12, color: 'var(--muted)', margin: 0 }}>Search by lead name, phone number, or campaign name. Use ↑↓ to navigate, Enter to open.</p>
+          </div>
+        ) : null}
+        {/* Footer */}
+        <div style={{ display: 'flex', gap: 12, padding: '8px 16px', borderTop: '1px solid var(--border)', background: 'var(--surface2)' }}>
+          {[['↵', 'Open'], ['↑↓', 'Navigate'], ['Esc', 'Close']].map(([key, label]) => (
+            <div key={key} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              <kbd style={{ fontSize: 10, fontWeight: 600, padding: '1px 5px', borderRadius: 4, background: '#fff', border: '1px solid var(--border)', fontFamily: 'monospace', color: 'var(--muted)' }}>{key}</kbd>
+              <span style={{ fontSize: 11, color: 'var(--muted)' }}>{label}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function IconGrid() {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" width="16" height="16"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>;
@@ -55,9 +179,7 @@ const NAV: NavItem[] = [
 
 const ADMIN_NAV: NavItem[] = [
   { href: '/reports', label: 'Reports', icon: <IconBarChart />, shortcut: 'R' },
-  { href: '/team', label: 'Team', icon: <IconUserCircle />, shortcut: 'T' },
-  { href: '/fields', label: 'Field Mgmt', icon: <IconSliders />, shortcut: 'M' },
-  { href: '/assignments', label: 'Assignments', icon: <IconShuffle />, shortcut: 'A' },
+  { href: '/admin', label: 'Admin', icon: <IconSliders />, shortcut: 'A' },
 ];
 
 const PAGE_TITLES: Record<string, string> = {
@@ -68,9 +190,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/visits': 'Store Visits',
   '/notifications': 'Notifications',
   '/reports': 'Reports',
-  '/team': 'Team Management',
-  '/fields': 'Field Management',
-  '/assignments': 'Assignments',
+  '/admin': 'Admin Panel',
 };
 
 function NavLink({ item, active, collapsed }: { item: NavItem; active: boolean; collapsed: boolean }) {
@@ -148,6 +268,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [collapsed, setCollapsed] = useState(false);
+  const [showSearch, setShowSearch] = useState(false);
 
   // Global keyboard shortcuts: press g then key (Gmail-style, works without Alt)
   useEffect(() => {
@@ -155,6 +276,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     let gPressed = false;
     let timer: ReturnType<typeof setTimeout>;
     function handleKey(e: KeyboardEvent) {
+      // Cmd+K / Ctrl+K → open global search
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); setShowSearch(s => !s); return; }
       const tag = (e.target as HTMLElement).tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -218,6 +341,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   return (
     <div style={{ display: 'flex', height: '100vh', overflow: 'hidden', background: 'var(--bg)' }}>
+      <GlobalSearch open={showSearch} onClose={() => setShowSearch(false)} />
 
       {/* ── Sidebar ── */}
       <aside style={{
@@ -378,6 +502,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <span style={{ fontSize: 11, color: 'var(--muted)' }}>/</span>
             <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text)', letterSpacing: '0.07em', textTransform: 'uppercase' }}>{pageTitle}</span>
           </div>
+
+          {/* Global search button */}
+          <button onClick={() => setShowSearch(true)}
+            style={{ display: 'flex', alignItems: 'center', gap: 8, height: 30, padding: '0 12px', borderRadius: 7, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--muted)', cursor: 'pointer', fontSize: 12 }}
+            onMouseEnter={e => (e.currentTarget.style.borderColor = '#111111')}
+            onMouseLeave={e => (e.currentTarget.style.borderColor = 'var(--border)')}>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <span>Search</span>
+            <kbd style={{ fontSize: 10, fontWeight: 600, padding: '1px 5px', borderRadius: 4, background: 'var(--surface2)', border: '1px solid var(--border)', fontFamily: 'monospace', letterSpacing: 0 }}>⌘K</kbd>
+          </button>
 
           {/* Right: date + user */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
